@@ -15,12 +15,18 @@ sourceSets {
 		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
 		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 	}
+	// Dev-only scripted client run that records screenshots (gradlew runFootage); not part of the published jar.
+	devdriver {
+		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+	}
 }
 
 loom {
 	mods {
 		"chatchaos" { sourceSet sourceSets.main }
 		"chatchaos-gametest" { sourceSet sourceSets.gametest }
+		"chatchaos-devdriver" { sourceSet sourceSets.devdriver }
 	}
 	runs {
 		gametest {
@@ -30,6 +36,15 @@ loom {
 			vmArg "-Dfabric-api.gametest"
 			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-report.xml"
 			runDir "build/gametest"
+		}
+		footage {
+			client()
+			name "Chat Chaos footage"
+			source sourceSets.devdriver
+			vmArg "-Dchatchaos.dev=${project.layout.buildDirectory.dir('footage').get().asFile.absolutePath}"
+			vmArg "-Xmx1536m"
+			programArgs "--width", "1280", "--height", "720"
+			runDir "build/footage-run"
 		}
 	}
 }

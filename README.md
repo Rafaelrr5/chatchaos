@@ -21,6 +21,7 @@ The singleplayer host can use them even with cheats off; on a server you need op
 | `/chaos disconnect` | Stop |
 | `/chaos status` | Connection, votes and queued events |
 | `/chaos vote on` / `off` | Turn chat votes on or off |
+| `/chaos vote end` | End the current vote now |
 | `/chaos trigger <event>` | Run an event now (`random` for a random one) |
 | `/chaos sim rehearse true` | Run votes without Twitch, to rehearse |
 | `/chaos sim chat <user> <message>` | Pretend a viewer typed something (e.g. `1` to vote) |

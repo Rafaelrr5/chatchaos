@@ -44,5 +44,6 @@
  "chatchaos.event.pet_wolf": "Um novo amigo",
  "chatchaos.event.fireworks": "Fogos de artifício",
  "chatchaos.event.cobweb_trap": "Armadilha de teia",
- "chatchaos.event.tnt": "TNT!"
+ "chatchaos.event.tnt": "TNT!",
+ "chatchaos.no_vote": "Nenhuma votação em andamento"
 }

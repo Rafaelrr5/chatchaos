@@ -35,13 +35,16 @@ public final class ChaosEvents {
 		boolean run(ServerPlayer player, RandomSource random);
 	}
 
-	/** {@code lethal}: can kill a full-health player; only used when the config allows it. */
-	public record ChaosEvent(String id, boolean lethal, Action action) {}
+	/**
+	 * {@code lethal}: can kill a full-health player; only used when the config allows it.
+	 * {@code hostile}: spawns hostile mobs, which vanish on Peaceful.
+	 */
+	public record ChaosEvent(String id, boolean lethal, boolean hostile, Action action) {}
 
 	private static final Map<String, ChaosEvent> ALL = new LinkedHashMap<>();
 
 	private static void add(String id, boolean lethal, Action action) {
-		ALL.put(id, new ChaosEvent(id, lethal, action));
+		ALL.put(id, new ChaosEvent(id, lethal, id.equals("creeper_behind") || id.equals("zombie_horde"), action));
 	}
 
 	static {

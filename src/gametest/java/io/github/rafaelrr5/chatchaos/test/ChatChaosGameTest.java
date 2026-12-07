@@ -183,6 +183,33 @@ public class ChatChaosGameTest implements FabricGameTest {
 		});
 	}
 
+	/** On Peaceful a hostile event is swapped for a calm one instead of spawning mobs that vanish. */
+	@GameTest(template = EMPTY_STRUCTURE, batch = "engine_peaceful")
+	public void peacefulSwapsHostileEvents(GameTestHelper h) {
+		ServerPlayer p = player(h);
+		var server = h.getLevel().getServer();
+		var before = server.getWorldData().getDifficulty();
+		ChaosConfig cfg = new ChaosConfig();
+		cfg.targetPlayer = p.getGameProfile().getName();
+		cfg.disabledEvents = new ArrayList<>(ChaosEvents.all().keySet());
+		cfg.disabledEvents.remove("zombie_horde");
+		cfg.disabledEvents.remove("diamonds");
+		ChaosConfig saved = ChatChaos.config();
+		ChatChaos.setConfig(cfg);
+		ServerPlayer t = ChatChaos.target(server);
+		int diamondsBefore = t.getInventory().countItem(Items.DIAMOND);
+		server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+		try {
+			check(ChatChaos.engine().run(server, "zombie_horde", "test"), "something ran");
+			check(count(h, EntityType.ZOMBIE, t, 12) == 0, "no zombies on Peaceful");
+			check(t.getInventory().countItem(Items.DIAMOND) == diamondsBefore + 3, "the only calm event (diamonds) ran instead");
+		} finally {
+			server.setDifficulty(before, true);
+			restore(saved);
+		}
+		h.succeed();
+	}
+
 	private static void restore(ChaosConfig saved) {
 		ChatChaos.setConfig(saved);
 	}

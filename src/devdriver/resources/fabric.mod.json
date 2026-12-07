@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "chatchaos-devdriver",
+	"version": "0.0.0",
+	"name": "Chat Chaos dev driver (not shipped)",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["io.github.rafaelrr5.chatchaos.dev.ChaosDev"]
+	},
+	"mixins": ["chatchaos-devdriver.mixins.json"],
+	"depends": { "chatchaos": "*" }
+}

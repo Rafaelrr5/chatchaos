@@ -44,5 +44,6 @@
  "chatchaos.event.pet_wolf": "A new friend",
  "chatchaos.event.fireworks": "Fireworks",
  "chatchaos.event.cobweb_trap": "Cobweb trap",
- "chatchaos.event.tnt": "TNT!"
+ "chatchaos.event.tnt": "TNT!",
+ "chatchaos.no_vote": "No vote is running"
 }

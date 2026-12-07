@@ -113,6 +113,11 @@ public final class ChatChaos implements ModInitializer {
 				.then(literal("off").executes(ctx -> {
 					ENGINE.setVotes(false);
 					return ok(ctx, () -> Lang.text("chatchaos.votes_off"));
+				}))
+				.then(literal("end").executes(ctx -> {
+					if (ENGINE.round() == null) return fail(ctx, Lang.text("chatchaos.no_vote"));
+					ENGINE.finishRoundNow();
+					return 1;
 				}));
 		var trigger = literal("trigger").then(argument("event", StringArgumentType.word()).suggests(EVENTS).executes(ctx -> {
 			String id = StringArgumentType.getString(ctx, "event");

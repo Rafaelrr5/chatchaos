@@ -33,7 +33,8 @@ public final class ChaosEngine {
 	private final RandomSource worldRandom = RandomSource.create();
 	private TwitchClient twitch;
 	private VoteRound round;
-	private ServerBossEvent bar;
+	/** bars[0] is the timer; bars[1..] are the options, filled by their share of the votes. */
+	private final List<ServerBossEvent> bars = new ArrayList<>();
 	private boolean votesOn;
 	private long tick;
 	private long nextRoundTick;
@@ -133,15 +134,22 @@ public final class ChaosEngine {
 	}
 
 	String resolve(String eventId) {
-		List<String> enabled = enabledEvents();
+		List<String> enabled = enabledEvents(null);
 		if (enabled.isEmpty()) return null;
 		if ("random".equals(eventId)) return enabled.get(random.nextInt(enabled.size()));
 		return enabled.contains(eventId) ? eventId : null;
 	}
 
-	List<String> enabledEvents() {
+	/** Enabled events; with a server on Peaceful, hostile mobs are left out (they would vanish at once). */
+	List<String> enabledEvents(MinecraftServer server) {
 		ChaosConfig cfg = ChatChaos.config();
-		return ChaosEvents.enabled(cfg.disabledEvents, cfg.allowLethal);
+		List<String> list = ChaosEvents.enabled(cfg.disabledEvents, cfg.allowLethal);
+		if (server != null && peaceful(server)) list.removeIf(id -> ChaosEvents.get(id).hostile());
+		return list;
+	}
+
+	private static boolean peaceful(MinecraftServer server) {
+		return server.getWorldData().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL;
 	}
 
 	/** Runs an event right now on the target player. */
@@ -149,6 +157,12 @@ public final class ChaosEngine {
 		ServerPlayer target = ChatChaos.target(server);
 		var event = ChaosEvents.get(eventId);
 		if (target == null || event == null) return false;
+		if (event.hostile() && peaceful(server)) {
+			List<String> calm = enabledEvents(server);
+			if (calm.isEmpty()) return false;
+			eventId = calm.get(random.nextInt(calm.size()));
+			event = ChaosEvents.get(eventId);
+		}
 		boolean ok;
 		try {
 			ok = event.action().run(target, worldRandom);
@@ -193,33 +207,43 @@ public final class ChaosEngine {
 		simMode = on;
 	}
 
+	private static final BossEvent.BossBarColor[] OPTION_COLORS = {
+			BossEvent.BossBarColor.BLUE, BossEvent.BossBarColor.GREEN, BossEvent.BossBarColor.YELLOW,
+			BossEvent.BossBarColor.RED, BossEvent.BossBarColor.WHITE};
+
 	void startRound(MinecraftServer server, ChaosConfig cfg) {
-		List<String> pool = new ArrayList<>(enabledEvents());
+		List<String> pool = new ArrayList<>(enabledEvents(server));
 		if (pool.size() < 2) return;
 		Collections.shuffle(pool, random);
 		round = new VoteRound(pool.subList(0, Math.min(cfg.optionsPerVote, pool.size())), tick + cfg.voteSeconds * 20L);
-		bar = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
+		bars.add(new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_20));
+		for (int i = 0; i < round.options().size(); i++) {
+			bars.add(new ServerBossEvent(Component.empty(), OPTION_COLORS[i % OPTION_COLORS.length], BossEvent.BossBarOverlay.PROGRESS));
+		}
 		updateBar(server, cfg);
 	}
 
 	private void updateBar(MinecraftServer server, ChaosConfig cfg) {
-		if (bar == null || round == null) return;
-		StringBuilder sb = new StringBuilder(Lang.get("chatchaos.vote.title"));
+		if (bars.isEmpty() || round == null) return;
+		long left = Math.max(0, round.endTick() - tick);
+		bars.get(0).setName(Component.literal(Lang.get("chatchaos.vote.title") + " " + (left + 19) / 20 + "s"));
+		bars.get(0).setProgress(Math.max(0f, Math.min(1f, left / (cfg.voteSeconds * 20f))));
 		int[] counts = round.counts();
-		for (int i = 0; i < round.options().size(); i++) {
-			sb.append("  ").append(i + 1).append(") ").append(Lang.get("chatchaos.event." + round.options().get(i)))
-					.append(" [").append(counts[i]).append(']');
+		int total = Math.max(1, round.totalVotes());
+		for (int i = 0; i < counts.length; i++) {
+			ServerBossEvent bar = bars.get(i + 1);
+			bar.setName(Component.literal((i + 1) + ") " + Lang.get("chatchaos.event." + round.options().get(i)) + "  [" + counts[i] + "]"));
+			bar.setProgress(counts[i] / (float) total);
 		}
-		bar.setName(Component.literal(sb.toString()));
-		long left = round.endTick() - tick;
-		bar.setProgress(Math.max(0f, Math.min(1f, left / (cfg.voteSeconds * 20f))));
-		for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
+		for (ServerBossEvent bar : bars) {
+			for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
+		}
 	}
 
 	void endRound() {
 		round = null;
-		if (bar != null) bar.removeAllPlayers();
-		bar = null;
+		for (ServerBossEvent bar : bars) bar.removeAllPlayers();
+		bars.clear();
 	}
 
 	/** Ends the current vote at the next tick (tests and /chaos vote end). */
