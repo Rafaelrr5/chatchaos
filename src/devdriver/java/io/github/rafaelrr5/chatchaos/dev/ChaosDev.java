@@ -30,6 +30,10 @@ public final class ChaosDev implements ClientModInitializer {
 	private static File outDir;
 	private static boolean created;
 	private static int t;
+	/** Optional script: lines of "cmd <command>", "wait <ticks>", "shot <name>", "hud off|on", "fov <deg>", "fly". */
+	private static final String SCRIPT = System.getProperty("chatchaos.devscript", "");
+	private static java.util.List<String> steps;
+	private static int stepIdx, waitLeft;
 
 	@Override
 	public void onInitializeClient() {
@@ -59,6 +63,10 @@ public final class ChaosDev implements ClientModInitializer {
 		}
 		if (mc.player == null || mc.level == null) return;
 		t++;
+		if (!SCRIPT.isBlank()) {
+			script(mc);
+			return;
+		}
 		switch (t) {
 			case 40 -> {
 				for (String c : new String[] {"time set 1000", "weather clear", "fill -10 -61 -10 10 -61 30 minecraft:grass_block",
@@ -81,6 +89,35 @@ public final class ChaosDev implements ClientModInitializer {
 			}
 			default -> {}
 		}
+	}
+
+	private static void script(Minecraft mc) {
+		try {
+			if (steps == null) steps = java.nio.file.Files.readAllLines(java.nio.file.Path.of(SCRIPT));
+		} catch (java.io.IOException e) {
+			LOG.error("DEV: cannot read script", e);
+			mc.stop();
+			return;
+		}
+		if (t < 60) return;
+		if (waitLeft > 0) { waitLeft--; return; }
+		while (stepIdx < steps.size()) {
+			String line = steps.get(stepIdx++).trim();
+			if (line.isEmpty() || line.startsWith("#")) continue;
+			String[] p = line.split(" ", 2);
+			switch (p[0]) {
+				case "cmd" -> cmd(mc, p[1]);
+				case "wait" -> { waitLeft = Integer.parseInt(p[1]); return; }
+				case "shot" -> { shot(mc, p[1]); waitLeft = 2; return; }
+				case "hud" -> mc.options.hideGui = p[1].equals("off");
+				case "fov" -> mc.options.fov().set(Integer.parseInt(p[1]));
+				case "bright" -> mc.options.gamma().set(1.0);
+				case "fly" -> { mc.player.getAbilities().flying = true; mc.player.onUpdateAbilities(); }
+				default -> LOG.warn("DEV: unknown step {}", line);
+			}
+		}
+		LOG.info("DEV: done");
+		mc.stop();
 	}
 
 	public static void afterFrame() {}
