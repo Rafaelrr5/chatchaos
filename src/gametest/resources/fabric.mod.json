@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "chatchaos-gametest",
+	"version": "0.0.0",
+	"name": "Chat Chaos game tests (not shipped)",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": ["io.github.rafaelrr5.chatchaos.test.ChatChaosGameTest"]
+	},
+	"depends": { "chatchaos": "*" }
+}

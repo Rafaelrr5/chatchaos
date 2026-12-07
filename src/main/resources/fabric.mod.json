@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "chatchaos",
+	"version": "${version}",
+	"name": "Chat Chaos",
+	"description": "Your Twitch chat votes on what happens in your game, and cheers, subs and raids trigger events. Server-side: players don't need the mod.",
+	"authors": ["Rafael Rocha Ribeiro"],
+	"contact": {
+		"sources": "https://github.com/Rafaelrr5/chatchaos"
+	},
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["io.github.rafaelrr5.chatchaos.ChatChaos"]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
