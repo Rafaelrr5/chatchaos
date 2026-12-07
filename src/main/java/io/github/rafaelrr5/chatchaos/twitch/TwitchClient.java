@@ -104,7 +104,8 @@ public final class TwitchClient implements Runnable {
 	}
 
 	private void session() throws IOException {
-		Socket s = tls ? SSLSocketFactory.getDefault().createSocket() : new Socket();
+		// Plain TCP is only for the local fake server in tests; the public constructor always uses TLS.
+		Socket s = tls ? SSLSocketFactory.getDefault().createSocket() : new Socket(); // nosemgrep: java.lang.security.audit.crypto.unencrypted-socket.unencrypted-socket
 		socket = s;
 		try (s) {
 			s.connect(new InetSocketAddress(host, port), 10_000);
