@@ -112,3 +112,8 @@ jar {
 		rename { "${it}_$projectName" }
 	}
 }
+
+// Dev-only: load another built mod jar into the dev client for screenshots (gradlew runPromo -PextraMod=<jar>).
+if (project.hasProperty('extraMod')) {
+	dependencies { modLocalRuntime files(project.property('extraMod')) }
+}

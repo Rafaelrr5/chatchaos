@@ -111,6 +111,11 @@ public final class ChaosDev implements ClientModInitializer {
 				case "shot" -> { shot(mc, p[1]); waitLeft = 2; return; }
 				case "hud" -> mc.options.hideGui = p[1].equals("off");
 				case "fov" -> mc.options.fov().set(Integer.parseInt(p[1]));
+				case "break" -> {
+					String[] a = p[1].split(" ");
+					mc.gameMode.startDestroyBlock(new net.minecraft.core.BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])),
+							net.minecraft.core.Direction.NORTH);
+				}
 				case "bright" -> mc.options.gamma().set(1.0);
 				// Hidden chat also makes the server drop our commands, so fade it out instead.
 				case "chat" -> {
