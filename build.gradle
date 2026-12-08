@@ -46,6 +46,17 @@ loom {
 			programArgs "--width", "1280", "--height", "720"
 			runDir "build/footage-run"
 		}
+		// Dev-only: real in-game shots for the project page (gradlew runPromo -Pshots=<file>).
+		promo {
+			client()
+			name "Chat Chaos promo shots"
+			source sourceSets.devdriver
+			vmArg "-Dchatchaos.dev=${project.layout.buildDirectory.dir('icons').get().asFile.absolutePath}"
+			vmArg "-Dchatchaos.devscript=${project.findProperty('shots') ?: ''}"
+			vmArg "-Xmx1536m"
+			programArgs "--width", "1600", "--height", "900"
+			runDir "build/footage-run"
+		}
 		// Dev-only: real in-game shots for the project icons, from a script of commands (gradlew runIcons -Pshots=<file>).
 		icons {
 			client()

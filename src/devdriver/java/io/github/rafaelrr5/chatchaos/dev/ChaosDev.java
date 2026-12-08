@@ -112,6 +112,31 @@ public final class ChaosDev implements ClientModInitializer {
 				case "hud" -> mc.options.hideGui = p[1].equals("off");
 				case "fov" -> mc.options.fov().set(Integer.parseInt(p[1]));
 				case "bright" -> mc.options.gamma().set(1.0);
+				// Hidden chat also makes the server drop our commands, so fade it out instead.
+				case "chat" -> {
+					double v = p[1].equals("off") ? 0.0 : 1.0;
+					mc.options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.FULL);
+					mc.options.broadcastOptions();
+					mc.options.chatOpacity().set(v);
+					mc.options.textBackgroundOpacity().set(p[1].equals("off") ? 0.0 : 0.5);
+				}
+				case "clean" -> {
+					mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+					mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+					mc.getToasts().clear();
+				}
+				case "cam" -> mc.options.setCameraType(switch (p[1]) {
+					case "front" -> net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
+					case "back" -> net.minecraft.client.CameraType.THIRD_PERSON_BACK;
+					default -> net.minecraft.client.CameraType.FIRST_PERSON;
+				});
+				case "votefor" -> {
+					String[] a = p[1].split(" ");
+					var round = io.github.rafaelrr5.chatchaos.ChatChaos.engine().round();
+					int idx = round == null ? -1 : round.options().indexOf(a[0]);
+					LOG.info("DEV: votefor {} -> option {}", a[0], idx + 1);
+					if (idx >= 0) for (int i = 0; i < Integer.parseInt(a[1]); i++) cmd(mc, "chaos sim chat viewer" + i + " " + (idx + 1));
+				}
 				case "fly" -> { mc.player.getAbilities().flying = true; mc.player.onUpdateAbilities(); }
 				default -> LOG.warn("DEV: unknown step {}", line);
 			}
