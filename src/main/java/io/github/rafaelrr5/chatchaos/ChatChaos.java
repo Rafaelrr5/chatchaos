@@ -69,15 +69,15 @@ public final class ChatChaos implements ModInitializer {
 			ServerPlayer p = server.getPlayerList().getPlayerByName(config.targetPlayer);
 			if (p != null) return p;
 		}
-		for (ServerPlayer p : players) if (server.isSingleplayerOwner(p.getGameProfile())) return p;
+		for (ServerPlayer p : players) if (server.isSingleplayerOwner(p.nameAndId())) return p;
 		return players.get(0);
 	}
 
 	private static boolean allowed(CommandSourceStack src) {
-		if (src.hasPermission(2)) return true;
+		if (src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) return true;
 		// The singleplayer host can use it even with cheats off.
 		ServerPlayer p = src.getPlayer();
-		return p != null && src.getServer().isSingleplayerOwner(p.getGameProfile());
+		return p != null && src.getServer().isSingleplayerOwner(p.nameAndId());
 	}
 
 	private static final SuggestionProvider<CommandSourceStack> EVENTS = (ctx, b) ->

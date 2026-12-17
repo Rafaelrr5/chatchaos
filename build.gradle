@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
 version = project.mod_version
@@ -15,18 +15,12 @@ sourceSets {
 		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
 		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 	}
-	// Dev-only scripted client run that records screenshots (gradlew runFootage); not part of the published jar.
-	devdriver {
-		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
-		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
-	}
 }
 
 loom {
 	mods {
 		"chatchaos" { sourceSet sourceSets.main }
 		"chatchaos-gametest" { sourceSet sourceSets.gametest }
-		"chatchaos-devdriver" { sourceSet sourceSets.devdriver }
 	}
 	runs {
 		gametest {
@@ -37,45 +31,13 @@ loom {
 			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-report.xml"
 			runDir "build/gametest"
 		}
-		footage {
-			client()
-			name "Chat Chaos footage"
-			source sourceSets.devdriver
-			vmArg "-Dchatchaos.dev=${project.layout.buildDirectory.dir('footage').get().asFile.absolutePath}"
-			vmArg "-Xmx1536m"
-			programArgs "--width", "1280", "--height", "720"
-			runDir "build/footage-run"
-		}
-		// Dev-only: real in-game shots for the project page (gradlew runPromo -Pshots=<file>).
-		promo {
-			client()
-			name "Chat Chaos promo shots"
-			source sourceSets.devdriver
-			vmArg "-Dchatchaos.dev=${project.layout.buildDirectory.dir('icons').get().asFile.absolutePath}"
-			vmArg "-Dchatchaos.devscript=${project.findProperty('shots') ?: ''}"
-			vmArg "-Xmx1536m"
-			programArgs "--width", "1600", "--height", "900"
-			runDir "build/footage-run"
-		}
-		// Dev-only: real in-game shots for the project icons, from a script of commands (gradlew runIcons -Pshots=<file>).
-		icons {
-			client()
-			name "Chat Chaos icon shots"
-			source sourceSets.devdriver
-			vmArg "-Dchatchaos.dev=${project.layout.buildDirectory.dir('icons').get().asFile.absolutePath}"
-			vmArg "-Dchatchaos.devscript=${project.findProperty('shots') ?: ''}"
-			vmArg "-Xmx1536m"
-			programArgs "--width", "1024", "--height", "1024"
-			runDir "build/footage-run"
-		}
 	}
 }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
@@ -96,13 +58,13 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
 }
 
 java {
 	withSourcesJar()
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {
@@ -113,7 +75,8 @@ jar {
 	}
 }
 
-// Dev-only: load another built mod jar into the dev client for screenshots (gradlew runPromo -PextraMod=<jar>).
-if (project.hasProperty('extraMod')) {
-	dependencies { modLocalRuntime files(project.property('extraMod')) }
+// Dev-only: the game tests as a separate mod jar, to run them on a production server of another 26.x version (-Dfabric-api.gametest).
+tasks.register("gametestJar", Jar) {
+	from sourceSets.gametest.output
+	archiveClassifier = "gametest"
 }

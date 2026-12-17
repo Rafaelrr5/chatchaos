@@ -14,16 +14,23 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
-import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.clock.ClockTimeMarker;
+import net.minecraft.world.clock.ClockTimeMarkers;
 import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceKey;
+import java.util.Set;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -48,20 +55,20 @@ public final class ChaosEvents {
 	}
 
 	static {
-		add("creeper_behind", false, (p, r) -> spawnBehind(p, EntityType.CREEPER, 3.0));
-		add("zombie_horde", false, (p, r) -> ring(p, EntityType.ZOMBIE, 4, 7.0, r));
+		add("creeper_behind", false, (p, r) -> spawnBehind(p, EntityTypes.CREEPER, 3.0));
+		add("zombie_horde", false, (p, r) -> ring(p, EntityTypes.ZOMBIE, 4, 7.0, r));
 		add("diamonds", false, (p, r) -> give(p, new ItemStack(Items.DIAMOND, 3)));
 		add("golden_apple", false, (p, r) -> give(p, new ItemStack(Items.GOLDEN_APPLE)));
 		add("levitate", false, (p, r) -> effect(p, MobEffects.LEVITATION, 60, 0) & effect(p, MobEffects.SLOW_FALLING, 240, 0));
 		add("launch", false, (p, r) -> {
 			p.setDeltaMovement(p.getDeltaMovement().add(0, 1.6, 0));
-			p.hurtMarked = true; // send the new motion to the client
+			p.needsSync = true; // send the new motion to the client
 			return effect(p, MobEffects.SLOW_FALLING, 200, 0);
 		});
-		add("speed_burst", false, (p, r) -> effect(p, MobEffects.MOVEMENT_SPEED, 300, 2));
+		add("speed_burst", false, (p, r) -> effect(p, MobEffects.SPEED, 300, 2));
 		add("blindness", false, (p, r) -> effect(p, MobEffects.BLINDNESS, 80, 0));
-		add("nausea", false, (p, r) -> effect(p, MobEffects.CONFUSION, 160, 0));
-		add("jump_boost", false, (p, r) -> effect(p, MobEffects.JUMP, 200, 3));
+		add("nausea", false, (p, r) -> effect(p, MobEffects.NAUSEA, 160, 0));
+		add("jump_boost", false, (p, r) -> effect(p, MobEffects.JUMP_BOOST, 200, 3));
 		add("glowing", false, (p, r) -> effect(p, MobEffects.GLOWING, 400, 0));
 		add("hunger", false, (p, r) -> effect(p, MobEffects.HUNGER, 300, 1));
 		add("feast", false, (p, r) -> {
@@ -70,51 +77,51 @@ public final class ChaosEvents {
 		});
 		add("chicken_rain", false, (p, r) -> {
 			for (int i = 0; i < 12; i++) {
-				var c = EntityType.CHICKEN.create(p.serverLevel());
+				var c = EntityTypes.CHICKEN.create(p.level(), EntitySpawnReason.EVENT);
 				if (c == null) return false;
-				c.moveTo(p.getX() + r.nextGaussian() * 3, p.getY() + 8 + r.nextInt(5), p.getZ() + r.nextGaussian() * 3, r.nextFloat() * 360, 0);
-				p.serverLevel().addFreshEntity(c);
+				c.snapTo(p.getX() + r.nextGaussian() * 3, p.getY() + 8 + r.nextInt(5), p.getZ() + r.nextGaussian() * 3, r.nextFloat() * 360, 0);
+				p.level().addFreshEntity(c);
 			}
 			return true;
 		});
 		add("lightning_show", false, (p, r) -> {
 			for (int i = 0; i < 3; i++) {
-				LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(p.serverLevel());
+				LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(p.level(), EntitySpawnReason.EVENT);
 				if (bolt == null) return false;
 				double a = r.nextDouble() * Math.PI * 2;
-				bolt.moveTo(p.getX() + Math.cos(a) * 5, p.getY(), p.getZ() + Math.sin(a) * 5);
+				bolt.snapTo(p.getX() + Math.cos(a) * 5, p.getY(), p.getZ() + Math.sin(a) * 5);
 				bolt.setVisualOnly(true); // flash and thunder, no fire or damage
-				p.serverLevel().addFreshEntity(bolt);
+				p.level().addFreshEntity(bolt);
 			}
 			return true;
 		});
-		add("night", false, (p, r) -> setTime(p.serverLevel(), 13000));
-		add("day", false, (p, r) -> setTime(p.serverLevel(), 1000));
+		add("night", false, (p, r) -> setTime(p, ClockTimeMarkers.NIGHT));
+		add("day", false, (p, r) -> setTime(p, ClockTimeMarkers.DAY));
 		add("thunderstorm", false, (p, r) -> {
-			p.serverLevel().setWeatherParameters(0, 6000, true, true);
+			p.level().getServer().setWeatherParameters(0, 6000, true, true);
 			return true;
 		});
 		add("shuffle_hotbar", false, (p, r) -> {
 			List<ItemStack> hotbar = new ArrayList<>();
-			for (int i = 0; i < 9; i++) hotbar.add(p.getInventory().items.get(i));
+			for (int i = 0; i < 9; i++) hotbar.add(p.getInventory().getItem(i));
 			Collections.shuffle(hotbar, new java.util.Random(r.nextLong()));
-			for (int i = 0; i < 9; i++) p.getInventory().items.set(i, hotbar.get(i));
+			for (int i = 0; i < 9; i++) p.getInventory().setItem(i, hotbar.get(i));
 			p.inventoryMenu.broadcastChanges();
 			return true;
 		});
 		add("drop_held", false, (p, r) -> {
 			ItemStack held = p.getMainHandItem();
 			if (held.isEmpty()) return false;
-			p.drop(held.copyAndClear(), false, true);
+			p.drop(held.copyAndClear(), false, Prediction.SERVER_ONLY);
 			return true;
 		});
 		add("random_teleport", false, ChaosEvents::randomTeleport);
 		add("pet_wolf", false, (p, r) -> {
-			Wolf w = EntityType.WOLF.create(p.serverLevel());
+			Wolf w = EntityTypes.WOLF.create(p.level(), EntitySpawnReason.EVENT);
 			if (w == null) return false;
-			w.moveTo(p.getX() + 1, p.getY(), p.getZ() + 1, 0, 0);
+			w.snapTo(p.getX() + 1, p.getY(), p.getZ() + 1, 0, 0);
 			w.tame(p);
-			return p.serverLevel().addFreshEntity(w);
+			return p.level().addFreshEntity(w);
 		});
 		add("fireworks", false, (p, r) -> {
 			for (int i = 0; i < 6; i++) {
@@ -123,20 +130,20 @@ public final class ChaosEvents {
 				rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(
 						new FireworkExplosion(FireworkExplosion.Shape.LARGE_BALL, IntList.of(color), IntList.of(), true, true))));
 				double a = i * Math.PI / 3;
-				p.serverLevel().addFreshEntity(new FireworkRocketEntity(p.serverLevel(), p.getX() + Math.cos(a) * 4, p.getY(), p.getZ() + Math.sin(a) * 4, rocket));
+				p.level().addFreshEntity(new FireworkRocketEntity(p.level(), p.getX() + Math.cos(a) * 4, p.getY(), p.getZ() + Math.sin(a) * 4, rocket));
 			}
 			return true;
 		});
 		add("cobweb_trap", false, (p, r) -> {
 			BlockPos at = p.blockPosition();
-			ServerLevel l = p.serverLevel();
+			ServerLevel l = p.level();
 			if (!l.getBlockState(at).isAir()) return false;
 			return l.setBlockAndUpdate(at, Blocks.COBWEB.defaultBlockState());
 		});
 		add("tnt", true, (p, r) -> {
-			PrimedTnt tnt = new PrimedTnt(p.serverLevel(), p.getX(), p.getY(), p.getZ(), null);
+			PrimedTnt tnt = new PrimedTnt(p.level(), p.getX(), p.getY(), p.getZ(), null);
 			tnt.setFuse(60);
-			return p.serverLevel().addFreshEntity(tnt);
+			return p.level().addFreshEntity(tnt);
 		});
 	}
 
@@ -165,21 +172,23 @@ public final class ChaosEvents {
 	}
 
 	static boolean give(ServerPlayer p, ItemStack stack) {
-		if (!p.getInventory().add(stack)) p.drop(stack, false);
+		if (!p.getInventory().add(stack)) p.drop(stack, false, Prediction.SERVER_ONLY);
 		return true;
 	}
 
-	static boolean setTime(ServerLevel level, long timeOfDay) {
-		long day = level.getDayTime() / 24000L;
-		level.setDayTime(day * 24000L + timeOfDay);
-		return true;
+	/** Moves the overworld clock to a time marker, like /time set day|night (works from any dimension). */
+	static boolean setTime(ServerPlayer p, ResourceKey<ClockTimeMarker> marker) {
+		var server = p.level().getServer();
+		var clock = server.overworld().dimensionType().defaultClock();
+		if (clock.isEmpty()) return false;
+		return server.clockManager().moveToTimeMarker(clock.get(), marker) != net.minecraft.world.clock.ServerClockManager.MoveResult.NO_TIME_MARKER_FOUND;
 	}
 
 	static boolean spawnBehind(ServerPlayer p, EntityType<?> type, double dist) {
 		Vec3 look = Vec3.directionFromRotation(0, p.getYRot());
 		Vec3 pos = p.position().subtract(look.scale(dist));
 		BlockPos at = BlockPos.containing(pos);
-		return type.spawn(p.serverLevel(), at, MobSpawnType.EVENT) != null;
+		return type.spawn(p.level(), at, EntitySpawnReason.EVENT) != null;
 	}
 
 	static boolean ring(ServerPlayer p, EntityType<?> type, int count, double radius, RandomSource r) {
@@ -188,13 +197,13 @@ public final class ChaosEvents {
 		for (int i = 0; i < count; i++) {
 			double a = start + i * Math.PI * 2 / count;
 			BlockPos at = BlockPos.containing(p.getX() + Math.cos(a) * radius, p.getY(), p.getZ() + Math.sin(a) * radius);
-			if (type.spawn(p.serverLevel(), at, MobSpawnType.EVENT) != null) ok++;
+			if (type.spawn(p.level(), at, EntitySpawnReason.EVENT) != null) ok++;
 		}
 		return ok > 0;
 	}
 
 	static boolean randomTeleport(ServerPlayer p, RandomSource r) {
-		ServerLevel l = p.serverLevel();
+		ServerLevel l = p.level();
 		if (l.dimension() != Level.OVERWORLD) return false; // the Nether roof makes surface search unreliable
 		for (int tries = 0; tries < 12; tries++) {
 			double a = r.nextDouble() * Math.PI * 2, d = 10 + r.nextDouble() * 15;
@@ -202,8 +211,8 @@ public final class ChaosEvents {
 			int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
 			BlockPos ground = new BlockPos(x, y - 1, z);
 			var below = l.getBlockState(ground);
-			if (y <= l.getMinBuildHeight() || !below.isSolidRender(l, ground) || !l.getFluidState(ground.above()).isEmpty()) continue;
-			p.teleportTo(l, x + 0.5, y, z + 0.5, p.getYRot(), p.getXRot());
+			if (y <= l.getMinY() || !below.isSolidRender() || !l.getFluidState(ground.above()).isEmpty()) continue;
+			p.teleportTo(l, x + 0.5, y, z + 0.5, Set.<Relative>of(), p.getYRot(), p.getXRot(), true);
 			return true;
 		}
 		return false;

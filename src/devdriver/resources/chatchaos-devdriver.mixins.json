@@ -1,7 +1,0 @@
-{
-	"required": true,
-	"package": "io.github.rafaelrr5.chatchaos.dev.mixin",
-	"compatibilityLevel": "JAVA_21",
-	"client": ["DevGameRendererMixin", "DevWindowMixin"],
-	"injectors": { "defaultRequire": 1 }
-}
