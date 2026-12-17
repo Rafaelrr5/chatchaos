@@ -14,7 +14,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Relative;
@@ -26,10 +25,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.util.Prediction;
-import net.minecraft.world.clock.ClockTimeMarker;
-import net.minecraft.world.clock.ClockTimeMarkers;
 import net.minecraft.world.level.Level;
-import net.minecraft.resources.ResourceKey;
 import java.util.Set;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -55,8 +51,8 @@ public final class ChaosEvents {
 	}
 
 	static {
-		add("creeper_behind", false, (p, r) -> spawnBehind(p, EntityTypes.CREEPER, 3.0));
-		add("zombie_horde", false, (p, r) -> ring(p, EntityTypes.ZOMBIE, 4, 7.0, r));
+		add("creeper_behind", false, (p, r) -> spawnBehind(p, EntityType.CREEPER, 3.0));
+		add("zombie_horde", false, (p, r) -> ring(p, EntityType.ZOMBIE, 4, 7.0, r));
 		add("diamonds", false, (p, r) -> give(p, new ItemStack(Items.DIAMOND, 3)));
 		add("golden_apple", false, (p, r) -> give(p, new ItemStack(Items.GOLDEN_APPLE)));
 		add("levitate", false, (p, r) -> effect(p, MobEffects.LEVITATION, 60, 0) & effect(p, MobEffects.SLOW_FALLING, 240, 0));
@@ -77,7 +73,7 @@ public final class ChaosEvents {
 		});
 		add("chicken_rain", false, (p, r) -> {
 			for (int i = 0; i < 12; i++) {
-				var c = EntityTypes.CHICKEN.create(p.level(), EntitySpawnReason.EVENT);
+				var c = EntityType.CHICKEN.create(p.level(), EntitySpawnReason.EVENT);
 				if (c == null) return false;
 				c.snapTo(p.getX() + r.nextGaussian() * 3, p.getY() + 8 + r.nextInt(5), p.getZ() + r.nextGaussian() * 3, r.nextFloat() * 360, 0);
 				p.level().addFreshEntity(c);
@@ -86,7 +82,7 @@ public final class ChaosEvents {
 		});
 		add("lightning_show", false, (p, r) -> {
 			for (int i = 0; i < 3; i++) {
-				LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(p.level(), EntitySpawnReason.EVENT);
+				LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(p.level(), EntitySpawnReason.EVENT);
 				if (bolt == null) return false;
 				double a = r.nextDouble() * Math.PI * 2;
 				bolt.snapTo(p.getX() + Math.cos(a) * 5, p.getY(), p.getZ() + Math.sin(a) * 5);
@@ -95,8 +91,8 @@ public final class ChaosEvents {
 			}
 			return true;
 		});
-		add("night", false, (p, r) -> setTime(p, ClockTimeMarkers.NIGHT));
-		add("day", false, (p, r) -> setTime(p, ClockTimeMarkers.DAY));
+		add("night", false, (p, r) -> setTime(p, 13000));
+		add("day", false, (p, r) -> setTime(p, 1000));
 		add("thunderstorm", false, (p, r) -> {
 			p.level().getServer().setWeatherParameters(0, 6000, true, true);
 			return true;
@@ -117,7 +113,7 @@ public final class ChaosEvents {
 		});
 		add("random_teleport", false, ChaosEvents::randomTeleport);
 		add("pet_wolf", false, (p, r) -> {
-			Wolf w = EntityTypes.WOLF.create(p.level(), EntitySpawnReason.EVENT);
+			Wolf w = EntityType.WOLF.create(p.level(), EntitySpawnReason.EVENT);
 			if (w == null) return false;
 			w.snapTo(p.getX() + 1, p.getY(), p.getZ() + 1, 0, 0);
 			w.tame(p);
@@ -176,12 +172,12 @@ public final class ChaosEvents {
 		return true;
 	}
 
-	/** Moves the overworld clock to a time marker, like /time set day|night (works from any dimension). */
-	static boolean setTime(ServerPlayer p, ResourceKey<ClockTimeMarker> marker) {
-		var server = p.level().getServer();
-		var clock = server.overworld().dimensionType().defaultClock();
-		if (clock.isEmpty()) return false;
-		return server.clockManager().moveToTimeMarker(clock.get(), marker) != net.minecraft.world.clock.ServerClockManager.MoveResult.NO_TIME_MARKER_FOUND;
+	/** Sets the overworld time of day, keeping the day count (works from any dimension). */
+	static boolean setTime(ServerPlayer p, long timeOfDay) {
+		ServerLevel level = p.level().getServer().overworld();
+		long day = level.getDayTime() / 24000L;
+		level.setDayTime(day * 24000L + timeOfDay);
+		return true;
 	}
 
 	static boolean spawnBehind(ServerPlayer p, EntityType<?> type, double dist) {
