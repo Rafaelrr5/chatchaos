@@ -77,7 +77,13 @@ jar {
 }
 
 // Dev-only: the game tests as a separate mod jar, to run them on a production server of another 1.21.x version (-Dfabric-api.gametest).
-tasks.register("gametestJar", Jar) {
+tasks.register("gametestDevJar", Jar) {
 	from sourceSets.gametest.output
+	archiveClassifier = "gametest-dev"
+}
+// Production servers run intermediary names, so the test jar is remapped like the mod jar.
+tasks.register("gametestJar", net.fabricmc.loom.task.RemapJarTask) {
+	dependsOn tasks.gametestDevJar
+	inputFile = tasks.gametestDevJar.archiveFile
 	archiveClassifier = "gametest"
 }
