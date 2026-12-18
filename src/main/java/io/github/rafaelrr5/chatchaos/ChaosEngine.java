@@ -216,9 +216,9 @@ public final class ChaosEngine {
 		if (pool.size() < 2) return;
 		Collections.shuffle(pool, random);
 		round = new VoteRound(pool.subList(0, Math.min(cfg.optionsPerVote, pool.size())), tick + cfg.voteSeconds * 20L);
-		bars.add(new ServerBossEvent(java.util.UUID.randomUUID(), Component.empty(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_20));
+		bars.add(new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_20));
 		for (int i = 0; i < round.options().size(); i++) {
-			bars.add(new ServerBossEvent(java.util.UUID.randomUUID(), Component.empty(), OPTION_COLORS[i % OPTION_COLORS.length], BossEvent.BossBarOverlay.PROGRESS));
+			bars.add(new ServerBossEvent(Component.empty(), OPTION_COLORS[i % OPTION_COLORS.length], BossEvent.BossBarOverlay.PROGRESS));
 		}
 		updateBar(server, cfg);
 	}

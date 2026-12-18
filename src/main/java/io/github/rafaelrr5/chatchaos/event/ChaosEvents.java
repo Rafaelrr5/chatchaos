@@ -24,7 +24,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
-import net.minecraft.util.Prediction;
 import net.minecraft.world.level.Level;
 import java.util.Set;
 import net.minecraft.world.level.block.Blocks;
@@ -94,7 +93,7 @@ public final class ChaosEvents {
 		add("night", false, (p, r) -> setTime(p, 13000));
 		add("day", false, (p, r) -> setTime(p, 1000));
 		add("thunderstorm", false, (p, r) -> {
-			p.level().getServer().setWeatherParameters(0, 6000, true, true);
+			p.level().getServer().overworld().setWeatherParameters(0, 6000, true, true);
 			return true;
 		});
 		add("shuffle_hotbar", false, (p, r) -> {
@@ -108,7 +107,7 @@ public final class ChaosEvents {
 		add("drop_held", false, (p, r) -> {
 			ItemStack held = p.getMainHandItem();
 			if (held.isEmpty()) return false;
-			p.drop(held.copyAndClear(), false, Prediction.SERVER_ONLY);
+			p.drop(held.copyAndClear(), false, true);
 			return true;
 		});
 		add("random_teleport", false, ChaosEvents::randomTeleport);
@@ -168,7 +167,7 @@ public final class ChaosEvents {
 	}
 
 	static boolean give(ServerPlayer p, ItemStack stack) {
-		if (!p.getInventory().add(stack)) p.drop(stack, false, Prediction.SERVER_ONLY);
+		if (!p.getInventory().add(stack)) p.drop(stack, false, true);
 		return true;
 	}
 
