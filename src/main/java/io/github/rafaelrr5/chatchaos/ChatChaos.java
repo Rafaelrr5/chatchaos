@@ -146,7 +146,11 @@ public final class ChatChaos implements ModInitializer {
 						new ChatEvent.Raid(StringArgument.getString(ctx, "user"), IntegerArgument.getInteger(ctx, "viewers"))))));
 		var simulate = literal("sim").then(rehearse).then(chat).then(bits).then(sub).then(raid);
 
-		d.register(literal("chaos").requires(ChatChaos::allowed)
+		// 26.4 only accepts vanilla or Fabric permission predicates; fallback false where no permission context exists.
+		d.register(literal("chaos").requires((java.util.function.Predicate<CommandSourceStack>) (java.util.function.Predicate<?>) net.fabricmc.fabric.api.permission.v1.PermissionPredicates.custom(ctx -> {
+			CommandSourceStack src = ctx.orElse(net.fabricmc.fabric.api.permission.v1.PermissionContext.COMMAND_SOURCE_STACK, null);
+			return src != null && allowed(src);
+		}, false))
 				.then(connect).then(disconnect).then(status).then(vote).then(trigger).then(simulate));
 	}
 
