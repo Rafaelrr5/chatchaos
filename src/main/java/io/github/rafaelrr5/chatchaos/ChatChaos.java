@@ -1,9 +1,9 @@
 package io.github.rafaelrr5.chatchaos;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import io.github.rafaelrr5.chatchaos.event.ChaosEvents;
@@ -18,7 +18,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -81,11 +81,11 @@ public final class ChatChaos implements ModInitializer {
 	}
 
 	private static final SuggestionProvider<CommandSourceStack> EVENTS = (ctx, b) ->
-			SharedSuggestionProvider.suggest(ChaosEvents.all().keySet(), b);
+			SuggestionContext.suggest(ChaosEvents.all().keySet(), b);
 
 	static void register(CommandDispatcher<CommandSourceStack> d) {
-		var connect = literal("connect").then(argument("channel", StringArgumentType.word()).executes(ctx -> {
-			String ch = StringArgumentType.getString(ctx, "channel");
+		var connect = literal("connect").then(argument("channel", StringArgument.word()).executes(ctx -> {
+			String ch = StringArgument.getString(ctx, "channel");
 			if (!TwitchClient.validChannel(ch)) return fail(ctx, Lang.text("chatchaos.bad_channel", ch));
 			config.twitchChannel = ch;
 			config.save(configFile);
@@ -119,30 +119,30 @@ public final class ChatChaos implements ModInitializer {
 					ENGINE.finishRoundNow();
 					return 1;
 				}));
-		var trigger = literal("trigger").then(argument("event", StringArgumentType.word()).suggests(EVENTS).executes(ctx -> {
-			String id = StringArgumentType.getString(ctx, "event");
+		var trigger = literal("trigger").then(argument("event", StringArgument.word()).suggests(EVENTS).executes(ctx -> {
+			String id = StringArgument.getString(ctx, "event");
 			if (!ChaosEvents.all().containsKey(id) && !"random".equals(id)) return fail(ctx, Lang.text("chatchaos.unknown_event", id));
 			return ENGINE.enqueue(id, Lang.get("chatchaos.reason.test")) ? 1 : fail(ctx, Lang.text("chatchaos.not_queued", id));
 		}));
 
 		// Rehearse without going live: pretend chat did something.
-		var rehearse = literal("rehearse").then(argument("on", BoolArgumentType.bool()).executes(ctx -> {
-			boolean on = BoolArgumentType.getBool(ctx, "on");
+		var rehearse = literal("rehearse").then(argument("on", BooleanArgument.bool()).executes(ctx -> {
+			boolean on = BooleanArgument.getBool(ctx, "on");
 			ENGINE.setSimMode(on);
 			ENGINE.setVotes(on);
 			return ok(ctx, () -> Lang.text(on ? "chatchaos.votes_on" : "chatchaos.votes_off"));
 		}));
-		var chat = literal("chat").then(argument("user", StringArgumentType.word())
-				.then(argument("message", StringArgumentType.greedyString()).executes(ctx -> sim(ctx,
-						new ChatEvent.Message(StringArgumentType.getString(ctx, "user"), StringArgumentType.getString(ctx, "message"), 0)))));
-		var bits = literal("bits").then(argument("user", StringArgumentType.word())
-				.then(argument("amount", IntegerArgumentType.integer(1, 1_000_000)).executes(ctx -> sim(ctx,
-						new ChatEvent.Message(StringArgumentType.getString(ctx, "user"), "Cheer", IntegerArgumentType.getInteger(ctx, "amount"))))));
-		var sub = literal("sub").then(argument("user", StringArgumentType.word()).executes(ctx -> sim(ctx,
-				new ChatEvent.Sub(StringArgumentType.getString(ctx, "user"), 1, null))));
-		var raid = literal("raid").then(argument("user", StringArgumentType.word())
-				.then(argument("viewers", IntegerArgumentType.integer(0, 1_000_000)).executes(ctx -> sim(ctx,
-						new ChatEvent.Raid(StringArgumentType.getString(ctx, "user"), IntegerArgumentType.getInteger(ctx, "viewers"))))));
+		var chat = literal("chat").then(argument("user", StringArgument.word())
+				.then(argument("message", StringArgument.greedyString()).executes(ctx -> sim(ctx,
+						new ChatEvent.Message(StringArgument.getString(ctx, "user"), StringArgument.getString(ctx, "message"), 0)))));
+		var bits = literal("bits").then(argument("user", StringArgument.word())
+				.then(argument("amount", IntegerArgument.integer(1, 1_000_000)).executes(ctx -> sim(ctx,
+						new ChatEvent.Message(StringArgument.getString(ctx, "user"), "Cheer", IntegerArgument.getInteger(ctx, "amount"))))));
+		var sub = literal("sub").then(argument("user", StringArgument.word()).executes(ctx -> sim(ctx,
+				new ChatEvent.Sub(StringArgument.getString(ctx, "user"), 1, null))));
+		var raid = literal("raid").then(argument("user", StringArgument.word())
+				.then(argument("viewers", IntegerArgument.integer(0, 1_000_000)).executes(ctx -> sim(ctx,
+						new ChatEvent.Raid(StringArgument.getString(ctx, "user"), IntegerArgument.getInteger(ctx, "viewers"))))));
 		var simulate = literal("sim").then(rehearse).then(chat).then(bits).then(sub).then(raid);
 
 		d.register(literal("chaos").requires(ChatChaos::allowed)
