@@ -80,8 +80,9 @@ public final class ChatChaos implements ModInitializer {
 		return p != null && src.getServer().isSingleplayerOwner(p.nameAndId());
 	}
 
-	private static final SuggestionProvider<CommandSourceStack> EVENTS = (ctx, b) ->
-			SuggestionContext.suggest(ChaosEvents.all().keySet(), b);
+	// 26.4 only accepts vanilla-wrapped suggestion providers.
+	private static final SuggestionProvider<CommandSourceStack> EVENTS = net.minecraft.commands.suggestions.SuggestionProviders.serverOnly(
+			(server, ctx, b) -> SuggestionContext.suggest(ChaosEvents.all().keySet(), b));
 
 	static void register(CommandDispatcher<CommandSourceStack> d) {
 		var connect = literal("connect").then(argument("channel", StringArgument.word()).executes(ctx -> {
