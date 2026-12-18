@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -69,14 +68,14 @@ public class ChatChaosGameTest {
 		ServerPlayer p = player(h);
 		RandomSource r = RandomSource.create(2);
 		check(ChaosEvents.get("creeper_behind").action().run(p, r), "creeper ran");
-		check(count(h, EntityTypes.CREEPER, p, 6) == 1, "one creeper near the player");
+		check(count(h, ChaosEvents.type("creeper"), p, 6) == 1, "one creeper near the player");
 		check(ChaosEvents.get("chicken_rain").action().run(p, r), "chickens ran");
-		check(count(h, EntityTypes.CHICKEN, p, 20) == 12, "12 chickens");
+		check(count(h, ChaosEvents.type("chicken"), p, 20) == 12, "12 chickens");
 		check(ChaosEvents.get("pet_wolf").action().run(p, r), "wolf ran");
-		var wolves = h.getLevel().getEntities(EntityTypes.WOLF, new AABB(p.blockPosition()).inflate(4), w -> true);
+		var wolves = h.getLevel().getEntities(ChaosEvents.<net.minecraft.world.entity.animal.wolf.Wolf>type("wolf"), new AABB(p.blockPosition()).inflate(4), w -> true);
 		check(wolves.size() == 1 && wolves.get(0).isOwnedBy(p), "tamed wolf owned by the player");
 		check(ChaosEvents.get("lightning_show").action().run(p, r), "lightning ran");
-		var bolts = h.getLevel().getEntities(EntityTypes.LIGHTNING_BOLT, new AABB(p.blockPosition()).inflate(8), b -> true);
+		var bolts = h.getLevel().getEntities(ChaosEvents.type("lightning_bolt"), new AABB(p.blockPosition()).inflate(8), b -> true);
 		check(bolts.size() == 3, "3 bolts");
 		// Clean up the mobs so they don't wander into other tests, then check the bolts did no harm.
 		h.getLevel().getEntities((net.minecraft.world.entity.Entity) null, new AABB(p.blockPosition()).inflate(24),
@@ -104,12 +103,12 @@ public class ChatChaosGameTest {
 		p.getInventory().setSelectedSlot(0);
 		check(ChaosEvents.get("drop_held").action().run(p, r), "drop ran");
 		check(p.getMainHandItem().isEmpty(), "hand empty");
-		check(!h.getLevel().getEntities(EntityTypes.ITEM, new AABB(p.blockPosition()).inflate(4), e -> true).isEmpty(), "item on the ground");
+		check(!h.getLevel().getEntities(ChaosEvents.type("item"), new AABB(p.blockPosition()).inflate(4), e -> true).isEmpty(), "item on the ground");
 		check(ChaosEvents.get("night").action().run(p, r) && h.getLevel().getOverworldClockTime() % 24000 == 13000, "night");
 		check(ChaosEvents.get("day").action().run(p, r) && h.getLevel().getOverworldClockTime() % 24000 == 1000, "day");
 		check(ChaosEvents.get("cobweb_trap").action().run(p, r), "cobweb ran");
 		check(h.getLevel().getBlockState(p.blockPosition()).is(Blocks.COBWEB), "cobweb at the feet");
-		h.getLevel().getEntities(EntityTypes.ITEM, new AABB(p.blockPosition()).inflate(4), e -> true).forEach(ItemEntity::discard);
+		h.getLevel().getEntities(ChaosEvents.<ItemEntity>type("item"), new AABB(p.blockPosition()).inflate(4), e -> true).forEach(ItemEntity::discard);
 		h.succeed();
 	}
 
@@ -201,7 +200,7 @@ public class ChatChaosGameTest {
 		server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
 		try {
 			check(ChatChaos.engine().run(server, "zombie_horde", "test"), "something ran");
-			check(count(h, EntityTypes.ZOMBIE, t, 12) == 0, "no zombies on Peaceful");
+			check(count(h, ChaosEvents.type("zombie"), t, 12) == 0, "no zombies on Peaceful");
 			check(t.getInventory().countItem(Items.DIAMOND) == diamondsBefore + 3, "the only calm event (diamonds) ran instead");
 		} finally {
 			server.setDifficulty(before, true);
