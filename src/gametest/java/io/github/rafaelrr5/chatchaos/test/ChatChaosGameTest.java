@@ -122,7 +122,7 @@ public class ChatChaosGameTest {
 	}
 
 	/** Whole path: chat votes go in like Twitch messages, the winner runs on the player. */
-	@GameTest(maxTicks = 400)
+	@GameTest(maxTicks = 400, environment = "chatchaos-gametest:vote")
 	public void chatVoteRunsTheWinner(GameTestHelper h) {
 		ServerPlayer p = player(h);
 		ChaosConfig cfg = new ChaosConfig();
@@ -163,7 +163,7 @@ public class ChatChaosGameTest {
 	}
 
 	/** Cheers through the real command, mapped by tier. */
-	@GameTest(maxTicks = 200)
+	@GameTest(maxTicks = 200, environment = "chatchaos-gametest:cheer")
 	public void cheerCommandTriggersTier(GameTestHelper h) {
 		ServerPlayer p = player(h);
 		ChaosConfig cfg = new ChaosConfig();
@@ -184,7 +184,7 @@ public class ChatChaosGameTest {
 	}
 
 	/** On Peaceful a hostile event is swapped for a calm one instead of spawning mobs that vanish. */
-	@GameTest
+	@GameTest(environment = "chatchaos-gametest:peaceful")
 	public void peacefulSwapsHostileEvents(GameTestHelper h) {
 		ServerPlayer p = player(h);
 		var server = h.getLevel().getServer();
