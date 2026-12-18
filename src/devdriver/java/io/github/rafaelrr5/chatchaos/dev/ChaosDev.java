@@ -140,8 +140,9 @@ public final class ChaosDev implements ClientModInitializer {
 					var round = io.github.rafaelrr5.chatchaos.ChatChaos.engine().round();
 					int idx = round == null ? -1 : round.options().indexOf(a[0]);
 					LOG.info("DEV: votefor {} -> option {}", a[0], idx + 1);
-					String who = a.length > 2 ? a[2] : "viewer";
-					if (idx >= 0) for (int i = 0; i < Integer.parseInt(a[1]); i++) cmd(mc, "chaos sim chat " + who + i + " " + (idx + 1));
+					// Optional third arg: comma-separated viewer names, one per vote.
+					String[] who = a.length > 2 ? a[2].split(",") : new String[0];
+					if (idx >= 0) for (int i = 0; i < Integer.parseInt(a[1]); i++) cmd(mc, "chaos sim chat " + (i < who.length ? who[i] : "viewer" + i) + " " + (idx + 1));
 				}
 				case "fly" -> { mc.player.getAbilities().flying = true; mc.player.onUpdateAbilities(); }
 				default -> LOG.warn("DEV: unknown step {}", line);
