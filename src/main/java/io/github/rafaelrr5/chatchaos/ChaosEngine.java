@@ -170,7 +170,7 @@ public final class ChaosEngine {
 			ChatChaos.LOGGER.error("Chat Chaos: event {} failed", eventId, ex);
 			ok = false;
 		}
-		Component name = Lang.text("chatchaos.event." + eventId).withStyle(ChatFormatting.GOLD);
+		Component name = Component.literal(event.title()).withStyle(ChatFormatting.GOLD);
 		target.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
 		target.connection.send(new ClientboundSetTitleTextPacket(name));
 		target.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(reasonText == null ? "" : reasonText)));
@@ -232,12 +232,18 @@ public final class ChaosEngine {
 		int total = Math.max(1, round.totalVotes());
 		for (int i = 0; i < counts.length; i++) {
 			ServerBossEvent bar = bars.get(i + 1);
-			bar.setName(Component.literal((i + 1) + ") " + Lang.get("chatchaos.event." + round.options().get(i)) + "  [" + counts[i] + "]"));
+			bar.setName(Component.literal((i + 1) + ") " + title(round.options().get(i)) + "  [" + counts[i] + "]"));
 			bar.setProgress(counts[i] / (float) total);
 		}
 		for (ServerBossEvent bar : bars) {
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
 		}
+	}
+
+	/** An option can lose its event to a reload in the middle of a vote. */
+	private static String title(String eventId) {
+		var event = ChaosEvents.get(eventId);
+		return event == null ? eventId : event.title();
 	}
 
 	void endRound() {

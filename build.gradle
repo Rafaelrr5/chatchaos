@@ -15,6 +15,10 @@ sourceSets {
 		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
 		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 	}
+	// The game tests plus published mods, for runGametestMods.
+	gametestMods {
+		runtimeClasspath += sourceSets.gametest.runtimeClasspath + sourceSets.gametest.output
+	}
 	// Dev-only scripted client run that records screenshots (gradlew runFootage); not part of the published jar.
 	devdriver {
 		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
@@ -22,7 +26,15 @@ sourceSets {
 	}
 }
 
+repositories {
+	exclusiveContent {
+		forRepository { maven { url = "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
+}
+
 loom {
+	createRemapConfigurations(sourceSets.gametestMods)
 	mods {
 		"chatchaos" { sourceSet sourceSets.main }
 		"chatchaos-gametest" { sourceSet sourceSets.gametest }
@@ -36,6 +48,16 @@ loom {
 			vmArg "-Dfabric-api.gametest"
 			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-report.xml"
 			runDir "build/gametest"
+		}
+		// The same tests with published mods installed (the maven.modrinth dependencies below).
+		gametestMods {
+			server()
+			name "Game Test with real mods"
+			source sourceSets.gametestMods
+			vmArg "-Dfabric-api.gametest"
+			vmArg "-Dchatchaos.realMods=true"
+			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-mods-report.xml"
+			runDir "build/gametest-mods"
 		}
 		footage {
 			client()
@@ -77,6 +99,20 @@ dependencies {
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
+	// Only for runGametestMods: popular mods that add monsters, items and commands (project:version on Modrinth).
+	modGametestModsRuntimeOnly "maven.modrinth:2rL16t1O:8Jl5X4ms" // Enhanced-Celestials-Fabric-1.21.1-6.0.2.6.jar
+	modGametestModsRuntimeOnly "maven.modrinth:ziOp6EO8:srVXMYcH" // Corgilib-Fabric-1.21.1-5.0.0.10.jar
+	modGametestModsRuntimeOnly "maven.modrinth:z2XEADmE:3Dc7hr5f" // Data_Anchor-fabric-1.21.1-2.0.0.18.jar
+	modGametestModsRuntimeOnly "maven.modrinth:derP0ten:2Sdb5JWj" // MutantMonsters-v21.1.1-1.21.1-Fabric.jar
+	modGametestModsRuntimeOnly "maven.modrinth:ohNO6lps:N5qzq0XV" // ForgeConfigAPIPort-v21.1.6-1.21.1-Fabric.jar
+	modGametestModsRuntimeOnly "maven.modrinth:QAGBst4M:IV6k1yRp" // puzzleslib-v21.1.66-mc1.21.1+fabric.jar
+	modGametestModsRuntimeOnly "maven.modrinth:POQ2i9zu:W4gVK3nm" // friendsandfoes-fabric-5.0.9+mc1.21.1.jar
+	modGametestModsRuntimeOnly "maven.modrinth:7vxePowz:wbVXT4Ua" // FarmersDelight-1.21.1-3.3.6+refabricated.jar
+	modGametestModsRuntimeOnly "maven.modrinth:QivVPB8W:rz35FP9e" // graveyard-FABRIC-4.0.1+mc1.21.1.jar
+	modGametestModsRuntimeOnly "maven.modrinth:8BmcQJ2H:RqHzSFlo" // geckolib-fabric-1.21.1-4.9.6.jar
+	modGametestModsRuntimeOnly "maven.modrinth:DhOXUfnP:jKzTxXCY" // villagertradingplus-fabric-mc1.21.1-1.1.1.jar
+	gametestModsRuntimeOnly "com.electronwill.night-config:toml:3.8.3" // nested in Forge Config API Port
+
 	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
@@ -113,7 +149,9 @@ jar {
 	}
 }
 
-// Dev-only: load another built mod jar into the dev client for screenshots (gradlew runPromo -PextraMod=<jar>).
+// Dev-only: load other mod jars into the dev client or the game tests (gradlew runPromo -PextraMod=<jar>,<jar>).
 if (project.hasProperty('extraMod')) {
-	dependencies { modLocalRuntime files(project.property('extraMod')) }
+	dependencies { modLocalRuntime files(project.property('extraMod').split(',')) }
 }
+
+if (System.getenv("CI")) tasks.matching { it.name == "runGametest" }.configureEach { finalizedBy "runGametestMods" }

@@ -1,0 +1,4 @@
+{
+	"name": {"en_us": "Sticks", "pt_br": "Gravetos"},
+	"commands": ["/give @s minecraft:stick 3"]
+}

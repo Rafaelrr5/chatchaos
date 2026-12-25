@@ -1,0 +1,14 @@
+{
+	"name": {
+		"en_us": "Blood moon",
+		"pt_br": "Lua de sangue"
+	},
+	"commands": [
+		"time set night",
+		"enhancedcelestials setLunarEvent enhancedcelestials:blood_moon"
+	],
+	"hostile": true,
+	"requires": [
+		"enhancedcelestials"
+	]
+}

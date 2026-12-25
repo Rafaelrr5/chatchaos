@@ -1,0 +1,13 @@
+{
+	"name": {
+		"en_us": "A UFO lands",
+		"pt_br": "Um óvni pousa"
+	},
+	"commands": [
+		"profecia ovni"
+	],
+	"hostile": true,
+	"requires": [
+		"ruido"
+	]
+}
