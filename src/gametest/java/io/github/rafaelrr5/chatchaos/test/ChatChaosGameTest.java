@@ -77,7 +77,7 @@ public class ChatChaosGameTest {
 			check(ChaosEvents.get("creeper_behind").action().run(p, r), "creeper ran");
 			check(count(h, ChaosEvents.type("creeper"), p, 6) == 1, "one creeper near the player");
 			check(ChaosEvents.get("chicken_rain").action().run(p, r), "chickens ran");
-			int chickens = count(h, EntityType.CHICKEN, p, 20);
+			int chickens = count(h, ChaosEvents.type("chicken"), p, 20);
 			check(chickens == 12, "12 chickens, found " + chickens);
 			check(ChaosEvents.get("pet_wolf").action().run(p, r), "wolf ran");
 			var wolves = h.getLevel().getEntities(ChaosEvents.<net.minecraft.world.entity.animal.wolf.Wolf>type("wolf"), new AABB(p.blockPosition()).inflate(4), w -> true);
