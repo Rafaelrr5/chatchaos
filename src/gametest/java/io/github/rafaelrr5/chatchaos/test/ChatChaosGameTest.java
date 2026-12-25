@@ -71,22 +71,27 @@ public class ChatChaosGameTest {
 	public void spawnEventsWork(GameTestHelper h) {
 		ServerPlayer p = player(h);
 		RandomSource r = RandomSource.create(2);
-		check(ChaosEvents.get("creeper_behind").action().run(p, r), "creeper ran");
-		check(count(h, ChaosEvents.type("creeper"), p, 6) == 1, "one creeper near the player");
-		check(ChaosEvents.get("chicken_rain").action().run(p, r), "chickens ran");
-		check(count(h, ChaosEvents.type("chicken"), p, 20) == 12, "12 chickens");
-		check(ChaosEvents.get("pet_wolf").action().run(p, r), "wolf ran");
-		var wolves = h.getLevel().getEntities(ChaosEvents.<net.minecraft.world.entity.animal.wolf.Wolf>type("wolf"), new AABB(p.blockPosition()).inflate(4), w -> true);
-		check(wolves.size() == 1 && wolves.get(0).isOwnedBy(p), "tamed wolf owned by the player");
-		check(ChaosEvents.get("lightning_show").action().run(p, r), "lightning ran");
-		var bolts = h.getLevel().getEntities(ChaosEvents.type("lightning_bolt"), new AABB(p.blockPosition()).inflate(8), b -> true);
-		check(bolts.size() == 3, "3 bolts");
-		// Clean up the mobs so they don't wander into other tests, then check the bolts did no harm.
-		h.getLevel().getEntities((net.minecraft.world.entity.Entity) null, new AABB(p.blockPosition()).inflate(24),
-				e -> !(e instanceof ServerPlayer) && !(e instanceof net.minecraft.world.entity.LightningBolt)).forEach(e -> e.discard());
-		float health = p.getHealth();
-		h.runAfterDelay(10, () -> {
-			check(p.getHealth() == health && !p.isOnFire(), "bolts are visual only: no damage, no fire");
+		float[] health = {0};
+		// The chickens land up to three chunks around: give a slow server time to load them.
+		h.runAfterDelay(20, () -> {
+			check(ChaosEvents.get("creeper_behind").action().run(p, r), "creeper ran");
+			check(count(h, ChaosEvents.type("creeper"), p, 6) == 1, "one creeper near the player");
+			check(ChaosEvents.get("chicken_rain").action().run(p, r), "chickens ran");
+			int chickens = count(h, EntityType.CHICKEN, p, 20);
+			check(chickens == 12, "12 chickens, found " + chickens);
+			check(ChaosEvents.get("pet_wolf").action().run(p, r), "wolf ran");
+			var wolves = h.getLevel().getEntities(ChaosEvents.<net.minecraft.world.entity.animal.wolf.Wolf>type("wolf"), new AABB(p.blockPosition()).inflate(4), w -> true);
+			check(wolves.size() == 1 && wolves.get(0).isOwnedBy(p), "tamed wolf owned by the player");
+			check(ChaosEvents.get("lightning_show").action().run(p, r), "lightning ran");
+			var bolts = h.getLevel().getEntities(ChaosEvents.type("lightning_bolt"), new AABB(p.blockPosition()).inflate(8), b -> true);
+			check(bolts.size() == 3, "3 bolts");
+			// Clean up the mobs so they don't wander into other tests, then check the bolts did no harm.
+			h.getLevel().getEntities((net.minecraft.world.entity.Entity) null, new AABB(p.blockPosition()).inflate(24),
+					e -> !(e instanceof ServerPlayer) && !(e instanceof net.minecraft.world.entity.LightningBolt)).forEach(e -> e.discard());
+			health[0] = p.getHealth();
+		});
+		h.runAfterDelay(30, () -> {
+			check(p.getHealth() == health[0] && !p.isOnFire(), "bolts are visual only: no damage, no fire");
 			for (BlockPos b : BlockPos.betweenClosed(p.blockPosition().offset(-8, -2, -8), p.blockPosition().offset(8, 3, 8))) {
 				check(!h.getLevel().getBlockState(b).is(Blocks.FIRE), "no fire blocks from the bolts");
 			}
