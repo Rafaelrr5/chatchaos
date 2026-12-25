@@ -165,7 +165,7 @@ class ChatChaosTest {
 		String typo = "{\"customEvents\": [{\"id\": \"a\" \"commands\": [\"say hi\"]}]}";
 		java.nio.file.Files.writeString(file, typo);
 		ChaosConfig c = ChaosConfig.load(file);
-		assertNotNull(c.error());
+		assertTrue(c.error().contains("line 1") && !c.error().contains("Exception"), c.error());
 		assertEquals(typo, java.nio.file.Files.readString(file), "left as the user wrote it");
 		c.twitchChannel = "somebody";
 		c.save(file);

@@ -65,7 +65,7 @@ public final class ChaosConfig {
 			return c == null ? new ChaosConfig() : c.clamped();
 		} catch (JsonParseException | IllegalStateException e) {
 			ChaosConfig c = new ChaosConfig();
-			c.error = String.valueOf(e.getMessage());
+			c.error = reason(e);
 			return c;
 		}
 	}
@@ -96,6 +96,12 @@ public final class ChaosConfig {
 		return best == null ? null : best.event;
 	}
 
+	/** Where the mistake is, without the names of Java classes. */
+	public static String reason(Exception e) {
+		Throwable t = e.getCause() != null ? e.getCause() : e;
+		return String.valueOf(t.getMessage()).lines().findFirst().orElse("");
+	}
+
 	public String toJson() {
 		return GSON.toJson(this);
 	}
@@ -105,7 +111,7 @@ public final class ChaosConfig {
 		try {
 			if (Files.exists(file)) c = parse(Files.readString(file, StandardCharsets.UTF_8));
 			if (c.error == null) c.save(file);
-			else ChatChaos.LOGGER.warn("Chat Chaos: {} is not valid JSON, using defaults: {}", file, c.error);
+			else ChatChaos.LOGGER.warn("Chat Chaos: {} has a mistake and was not used: {}", file, c.error);
 		} catch (IOException e) {
 			c.error = e.toString();
 			ChatChaos.LOGGER.warn("Chat Chaos: could not read {}: {}. Using defaults.", file, e.toString());
