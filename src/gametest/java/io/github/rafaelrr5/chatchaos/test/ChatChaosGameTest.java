@@ -280,6 +280,7 @@ public class ChatChaosGameTest {
 			ChatChaos.LOGGER.info("REAL MODS monsters: {}", mobs.stream().map(m -> EntityType.getKey(m).toString()).toList());
 			var modded = (java.util.function.Predicate<net.minecraft.world.entity.Entity>) e -> !EntityType.getKey(e.getType()).getNamespace().equals("minecraft");
 			for (EntityType<?> m : mobs) check(!EntityType.getKey(m).getNamespace().equals("minecraft"), "only other mods' monsters");
+			check(mobs.stream().noneMatch(m -> EntityType.getKey(m).getPath().equals("mutant_zombie")), "a 150-health mutant is left out like a boss");
 			for (int i = 0; i < 10; i++) check(ChaosEvents.get("modded_mob").action().run(p, r), "monster " + i + " spawned");
 			var spawned = h.getLevel().getEntities((net.minecraft.world.entity.Entity) null, new AABB(p.blockPosition()).inflate(8), modded);
 			check(spawned.size() >= 10, "10 modded monsters near the player: " + spawned.size());
