@@ -41,7 +41,7 @@ public final class EventLoader {
 			try (Reader in = resource.openAsReader()) {
 				add(server, id, GSON.fromJson(in, EventSpec.class), found, problems);
 			} catch (IOException | JsonParseException e) {
-				problems.add(id + ": " + e.getMessage());
+				problems.add(id + ": " + ChaosConfig.reason(e));
 			}
 		});
 		for (EventSpec spec : cfg.customEvents) add(server, spec.id, spec, found, problems);
