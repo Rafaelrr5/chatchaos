@@ -1,0 +1,13 @@
+{
+	"name": {
+		"en_us": "Helicopter flyover",
+		"pt_br": "Helicóptero passando"
+	},
+	"commands": [
+		"profecia helicoptero"
+	],
+	"hostile": false,
+	"requires": [
+		"ruido"
+	]
+}

@@ -1,0 +1,3 @@
+{
+	"commands": ["give @s minecraft:stick", "nosuchcommand"]
+}

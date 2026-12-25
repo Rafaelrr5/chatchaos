@@ -45,5 +45,11 @@
  "chatchaos.event.fireworks": "Fogos de artifício",
  "chatchaos.event.cobweb_trap": "Armadilha de teia",
  "chatchaos.event.tnt": "TNT!",
- "chatchaos.no_vote": "Nenhuma votação em andamento"
+ "chatchaos.no_vote": "Nenhuma votação em andamento",
+ "chatchaos.status.events": "eventos: %s",
+ "chatchaos.reloaded": "Chat Chaos: configurações lidas de novo, %s eventos prontos",
+ "chatchaos.bad_config": "O arquivo config/chatchaos.json tem um erro, mantendo as configurações antigas: %s",
+ "chatchaos.event_left_out": "Evento fora: %s",
+ "chatchaos.event.modded_mob": "Monstro misterioso",
+ "chatchaos.event.modded_item": "Item misterioso"
 }

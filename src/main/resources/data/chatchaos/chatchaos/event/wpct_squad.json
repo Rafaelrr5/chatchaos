@@ -1,0 +1,13 @@
+{
+	"name": {
+		"en_us": "Visitor squad",
+		"pt_br": "Esquadra de visitantes"
+	},
+	"commands": [
+		"profecia esquadra"
+	],
+	"hostile": true,
+	"requires": [
+		"ruido"
+	]
+}
