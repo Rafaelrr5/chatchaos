@@ -45,5 +45,11 @@
  "chatchaos.event.fireworks": "Fireworks",
  "chatchaos.event.cobweb_trap": "Cobweb trap",
  "chatchaos.event.tnt": "TNT!",
- "chatchaos.no_vote": "No vote is running"
+ "chatchaos.no_vote": "No vote is running",
+ "chatchaos.status.events": "events: %s",
+ "chatchaos.reloaded": "Chat Chaos: settings read again, %s events ready",
+ "chatchaos.bad_config": "config/chatchaos.json has a mistake, keeping the old settings: %s",
+ "chatchaos.event_left_out": "Event left out: %s",
+ "chatchaos.event.modded_mob": "Mystery monster",
+ "chatchaos.event.modded_item": "Mystery item"
 }

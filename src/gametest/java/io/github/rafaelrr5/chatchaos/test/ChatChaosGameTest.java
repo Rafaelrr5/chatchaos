@@ -4,6 +4,8 @@ import io.github.rafaelrr5.chatchaos.ChaosConfig;
 import io.github.rafaelrr5.chatchaos.ChatChaos;
 import io.github.rafaelrr5.chatchaos.Lang;
 import io.github.rafaelrr5.chatchaos.event.ChaosEvents;
+import io.github.rafaelrr5.chatchaos.event.EventLoader;
+import io.github.rafaelrr5.chatchaos.event.ModContent;
 import io.github.rafaelrr5.chatchaos.twitch.ChatEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +42,9 @@ public class ChatChaosGameTest {
 	@GameTest
 	public void everyEventHasNamesInBothLanguages(GameTestHelper h) {
 		List<String> missing = new ArrayList<>();
-		for (String id : ChaosEvents.all().keySet()) {
+		for (var event : ChaosEvents.all().values()) {
+			if (event.names() != null) continue; // brings its own name
+			String id = event.id();
 			for (String lang : new String[] {"en_us", "pt_br"}) {
 				if (!Lang.has(lang, "chatchaos.event." + id)) missing.add(lang + ":" + id);
 			}
@@ -206,6 +210,102 @@ public class ChatChaosGameTest {
 			server.setDifficulty(before, true);
 			restore(saved);
 		}
+		h.succeed();
+	}
+
+	/** Event files of another mod (this test mod): good ones run, broken ones are left out one by one with a reason. */
+	@GameTest(environment = "chatchaos-gametest:files")
+	public void eventFilesFromOtherModsWork(GameTestHelper h) {
+		ServerPlayer p = player(h);
+		RandomSource r = RandomSource.create(4);
+		List<String> problems = EventLoader.load(h.getLevel().getServer(), ChatChaos.config());
+		var sticks = ChaosEvents.get("chatchaos-gametest:sticks");
+		check(sticks != null && sticks.title().equals("Sticks"), "event file loaded with its name");
+		check(sticks.action().run(p, r) && p.getInventory().countItem(Items.STICK) == 3, "its command ran as the player");
+		var feathers = ChaosEvents.get("chatchaos-gametest:from/function");
+		check(feathers != null && feathers.action().run(p, r) && p.getInventory().countItem(Items.FEATHER) == 2, "a datapack function ran");
+		for (String bad : new String[] {"unknown_command", "operator_only", "not_json"}) {
+			check(ChaosEvents.get("chatchaos-gametest:" + bad) == null, bad + " left out");
+			check(problems.stream().anyMatch(x -> x.startsWith("chatchaos-gametest:" + bad + ": ")), bad + " has a reason: " + problems);
+		}
+		check(ChaosEvents.get("chatchaos-gametest:missing_mod") == null, "needs a mod that is not here");
+		check(problems.stream().noneMatch(x -> x.contains("missing_mod")), "a missing optional mod is not a problem");
+		check(problems.stream().noneMatch(x -> x.startsWith("chatchaos:")), "our own event files are fine: " + problems);
+		h.succeed();
+	}
+
+	/** An event from the config, by its id, through the real command and the queue. */
+	@GameTest(maxTicks = 200, environment = "chatchaos-gametest:custom")
+	public void ownEventsFromTheConfigWork(GameTestHelper h) {
+		ServerPlayer p = player(h);
+		var server = h.getLevel().getServer();
+		ChaosConfig cfg = ChaosConfig.parse("{\"language\": \"pt_br\", \"customEvents\": ["
+				+ "{\"id\": \"my:bread\", \"name\": {\"en_us\": \"Bread\", \"pt_br\": \"P\u00e3o\"}, \"commands\": [\"give @s bread 4\"]},"
+				+ "{\"id\": \"diamonds\", \"commands\": [\"give @s bread\"]}, {\"id\": \"Bad Id\", \"commands\": [\"give @s bread\"]}, {\"id\": \"empty\"},"
+				+ "{\"id\": \"fails\", \"commands\": [\"kill @e[type=minecraft:wither,distance=..1]\"]}]}");
+		cfg.targetPlayer = p.getPlainTextName();
+		ChaosConfig saved = ChatChaos.config();
+		ChatChaos.setConfig(cfg);
+		List<String> problems = EventLoader.load(server, cfg);
+		check(ChaosEvents.get("my:bread").title().equals("P\u00e3o"), "name in the configured language");
+		check(problems.stream().anyMatch(x -> x.startsWith("diamonds: ")), "a built-in event can't be replaced");
+		check(problems.stream().anyMatch(x -> x.startsWith("Bad Id: ")) && problems.stream().anyMatch(x -> x.startsWith("empty: ")), "bad entries explained: " + problems);
+		check(!ChaosEvents.get("fails").action().run(p, RandomSource.create(5)), "a command that fails is reported as failed");
+		ServerPlayer t = ChatChaos.target(server);
+		int before = t.getInventory().countItem(Items.BREAD);
+		server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "chaos trigger my:bread");
+		h.runAfterDelay(40, () -> {
+			restore(saved);
+			EventLoader.load(server, saved);
+			check(ChaosEvents.get("my:bread") == null, "gone once the config no longer has it");
+			check(t.getInventory().countItem(Items.BREAD) == before + 4, "/chaos trigger with a namespaced id ran it");
+			h.succeed();
+		});
+	}
+
+	/** With real mods installed (-PrealMods) their monsters and items show up; without any, the two events don't exist. */
+	@GameTest(environment = "chatchaos-gametest:modded")
+	public void contentOfInstalledModsIsUsed(GameTestHelper h) {
+		ServerPlayer p = player(h);
+		var server = h.getLevel().getServer();
+		RandomSource r = RandomSource.create(6);
+		EventLoader.load(server, ChatChaos.config());
+		var mobs = ModContent.mobs(List.of());
+		var items = ModContent.items(server, List.of());
+		boolean real = Boolean.getBoolean("chatchaos.realMods");
+		check(real == !mobs.isEmpty() && real == !items.isEmpty(), "real mods: " + real + ", found " + mobs.size() + " monsters, " + items.size() + " items");
+		check(real == (ChaosEvents.get("modded_mob") != null) && real == (ChaosEvents.get("modded_item") != null), "events exist only with content");
+		if (real) {
+			ChatChaos.LOGGER.info("REAL MODS monsters: {}", mobs.stream().map(m -> EntityType.getKey(m).toString()).toList());
+			var modded = (java.util.function.Predicate<net.minecraft.world.entity.Entity>) e -> !EntityType.getKey(e.getType()).getNamespace().equals("minecraft");
+			for (EntityType<?> m : mobs) check(!EntityType.getKey(m).getNamespace().equals("minecraft"), "only other mods' monsters");
+			for (int i = 0; i < 10; i++) check(ChaosEvents.get("modded_mob").action().run(p, r), "monster " + i + " spawned");
+			var spawned = h.getLevel().getEntities((net.minecraft.world.entity.Entity) null, new AABB(p.blockPosition()).inflate(8), modded);
+			check(spawned.size() >= 10, "10 modded monsters near the player: " + spawned.size());
+			spawned.forEach(net.minecraft.world.entity.Entity::discard);
+			check(ChaosEvents.get("modded_item").action().run(p, r), "item given");
+			boolean has = false;
+			for (int i = 0; i < 36; i++) {
+				ItemStack st = p.getInventory().getItem(i);
+				has |= !st.isEmpty() && !net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getNamespace().equals("minecraft");
+			}
+			check(has, "a modded item in the inventory");
+			String mod = EntityType.getKey(mobs.get(0)).getNamespace();
+			check(ModContent.mobs(List.of(mod)).stream().noneMatch(m -> EntityType.getKey(m).getNamespace().equals(mod)), "a blocked mod is left out");
+			if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("enhancedcelestials")) {
+				var moon = ChaosEvents.get("chatchaos:blood_moon");
+				check(moon != null && moon.action().run(p, r), "Enhanced Celestials' blood moon started");
+			}
+		}
+		h.succeed();
+	}
+
+	/** Our event files for When Prophecy Comes True, when it is installed (gradlew runGametest -PextraMod=<its jar>). */
+	@GameTest(environment = "chatchaos-gametest:wpct")
+	public void prophecyEventsMatchTheInstalledMod(GameTestHelper h) {
+		boolean here = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("ruido");
+		EventLoader.load(h.getLevel().getServer(), ChatChaos.config());
+		for (String id : new String[] {"wpct_ufo", "wpct_squad", "wpct_helicopter"}) check(here == (ChaosEvents.get("chatchaos:" + id) != null), id + " exists only with the mod: " + here);
 		h.succeed();
 	}
 

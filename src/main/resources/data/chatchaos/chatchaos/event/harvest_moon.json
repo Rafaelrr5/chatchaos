@@ -1,0 +1,14 @@
+{
+	"name": {
+		"en_us": "Harvest moon",
+		"pt_br": "Lua da colheita"
+	},
+	"commands": [
+		"time set night",
+		"enhancedcelestials setLunarEvent enhancedcelestials:harvest_moon"
+	],
+	"hostile": false,
+	"requires": [
+		"enhancedcelestials"
+	]
+}

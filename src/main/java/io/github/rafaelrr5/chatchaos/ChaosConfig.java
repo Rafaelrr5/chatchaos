@@ -3,10 +3,12 @@ package io.github.rafaelrr5.chatchaos;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import io.github.rafaelrr5.chatchaos.event.EventSpec;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +28,10 @@ public final class ChaosConfig {
 	/** Events that can kill a full-health player (primed TNT). Off by default. */
 	public boolean allowLethal = false;
 	public List<String> disabledEvents = new ArrayList<>();
+	/** Your own events, made of commands (any mod's commands too). See docs/EVENTS.md. */
+	public List<EventSpec> customEvents = new ArrayList<>();
+	/** Never used by modded_mob and modded_item: ids ("somemod:big_boss") or whole mods ("somemod"). */
+	public List<String> moddedBlocklist = new ArrayList<>();
 	/** Cheers: the tier with the highest {@code minBits} not above the cheer wins. */
 	public List<BitsTier> bits = new ArrayList<>(List.of(new BitsTier(1, "random"), new BitsTier(100, "creeper_behind"), new BitsTier(500, "zombie_horde")));
 	public String subEvent = "random";
@@ -46,12 +52,21 @@ public final class ChaosConfig {
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+	/** Why the file could not be read, or null. The settings are then the defaults and the file is still the user's. */
+	private transient String error;
+
+	public String error() {
+		return error;
+	}
+
 	public static ChaosConfig parse(String json) {
 		try {
 			ChaosConfig c = GSON.fromJson(json, ChaosConfig.class);
 			return c == null ? new ChaosConfig() : c.clamped();
 		} catch (JsonParseException | IllegalStateException e) {
-			return new ChaosConfig();
+			ChaosConfig c = new ChaosConfig();
+			c.error = String.valueOf(e.getMessage());
+			return c;
 		}
 	}
 
@@ -63,6 +78,9 @@ public final class ChaosConfig {
 		optionsPerVote = Math.max(2, Math.min(5, optionsPerVote));
 		secondsBetweenVotes = Math.max(0, Math.min(600, secondsBetweenVotes));
 		if (disabledEvents == null) disabledEvents = new ArrayList<>();
+		if (customEvents == null) customEvents = new ArrayList<>();
+		customEvents.removeIf(e -> e == null);
+		if (moddedBlocklist == null) moddedBlocklist = new ArrayList<>();
 		if (bits == null) bits = new ArrayList<>();
 		bits.removeIf(t -> t == null || t.event == null || t.minBits < 1);
 		if (subEvent == null) subEvent = "random";
@@ -86,8 +104,10 @@ public final class ChaosConfig {
 		ChaosConfig c = new ChaosConfig();
 		try {
 			if (Files.exists(file)) c = parse(Files.readString(file, StandardCharsets.UTF_8));
-			c.save(file);
+			if (c.error == null) c.save(file);
+			else ChatChaos.LOGGER.warn("Chat Chaos: {} is not valid JSON, using defaults: {}", file, c.error);
 		} catch (IOException e) {
+			c.error = e.toString();
 			ChatChaos.LOGGER.warn("Chat Chaos: could not read {}: {}. Using defaults.", file, e.toString());
 		}
 		return c;
@@ -96,6 +116,10 @@ public final class ChaosConfig {
 	public void save(Path file) {
 		try {
 			Files.createDirectories(file.getParent());
+			if (error != null && Files.exists(file)) {
+				Files.copy(file, file.resolveSibling(file.getFileName() + ".bak"), StandardCopyOption.REPLACE_EXISTING);
+			}
+			error = null;
 			Files.writeString(file, toJson(), StandardCharsets.UTF_8);
 		} catch (IOException e) {
 			ChatChaos.LOGGER.warn("Chat Chaos: could not write {}: {}", file, e.toString());

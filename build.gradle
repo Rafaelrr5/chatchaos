@@ -15,9 +15,21 @@ sourceSets {
 		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
 		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 	}
+	// The game tests plus published mods, for runGametestMods.
+	gametestMods {
+		runtimeClasspath += sourceSets.gametest.runtimeClasspath + sourceSets.gametest.output
+	}
+}
+
+repositories {
+	exclusiveContent {
+		forRepository { maven { url = "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
 }
 
 loom {
+	createRemapConfigurations(sourceSets.gametestMods)
 	mods {
 		"chatchaos" { sourceSet sourceSets.main }
 		"chatchaos-gametest" { sourceSet sourceSets.gametest }
@@ -31,6 +43,16 @@ loom {
 			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-report.xml"
 			runDir "build/gametest"
 		}
+		// The same tests with published mods installed (the maven.modrinth dependencies below).
+		gametestMods {
+			server()
+			name "Game Test with real mods"
+			source sourceSets.gametestMods
+			vmArg "-Dfabric-api.gametest"
+			vmArg "-Dchatchaos.realMods=true"
+			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-mods-report.xml"
+			runDir "build/gametest-mods"
+		}
 	}
 }
 
@@ -39,6 +61,14 @@ dependencies {
 	mappings loom.officialMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Only for runGametestMods: popular mods that add monsters, items and commands (project:version on Modrinth).
+	modGametestModsRuntimeOnly "maven.modrinth:derP0ten:dwBBy3dW" // MutantMonsters-v21.11.2-mc1.21.11-Fabric.jar
+	modGametestModsRuntimeOnly "maven.modrinth:ohNO6lps:uXrWPsCu" // ForgeConfigAPIPort-v21.11.1-mc1.21.11-Fabric.jar
+	modGametestModsRuntimeOnly "maven.modrinth:QAGBst4M:xTX7sOwU" // PuzzlesLib-v21.11.13-mc1.21.11-Fabric.jar
+	modGametestModsRuntimeOnly "maven.modrinth:7vxePowz:z70iEKnH" // FarmersDelight-1.21.11-3.6.16+refabricated.jar
+	modGametestModsRuntimeOnly "maven.modrinth:POQ2i9zu:ZjMcX1UJ" // friendsandfoes-fabric-5.0.9+mc1.21.11.jar
+	gametestModsRuntimeOnly "com.electronwill.night-config:toml:3.8.3" // nested in Forge Config API Port
 
 	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
@@ -87,3 +117,5 @@ tasks.register("gametestJar", net.fabricmc.loom.task.RemapJarTask) {
 	inputFile = tasks.gametestDevJar.archiveFile
 	archiveClassifier = "gametest"
 }
+
+if (System.getenv("CI")) tasks.matching { it.name == "runGametest" }.configureEach { finalizedBy "runGametestMods" }
