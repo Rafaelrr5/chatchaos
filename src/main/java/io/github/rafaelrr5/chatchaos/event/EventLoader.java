@@ -17,7 +17,7 @@ import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -77,8 +77,11 @@ public final class EventLoader {
 		CommandSourceStack src = gameMaster(FakePlayer.get(server.overworld()));
 		for (String c : spec.commands) {
 			if (c == null || c.isBlank()) return "it has an empty command";
-			CommandSyntaxException e = Commands.getParseException(server.getCommands().getDispatcher().parse(withoutSlash(c), src));
-			if (e != null) return "/" + withoutSlash(c) + " -> " + e.getMessage();
+			try {
+				server.getCommands().parseBox().parse(withoutSlash(c), ParseContext.of(src)).unpack();
+			} catch (CommandSyntaxException e) {
+				return "/" + withoutSlash(c) + " -> " + e.getMessage();
+			}
 		}
 		return null;
 	}
