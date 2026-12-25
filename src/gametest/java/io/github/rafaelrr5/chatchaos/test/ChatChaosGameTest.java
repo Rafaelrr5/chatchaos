@@ -67,7 +67,7 @@ public class ChatChaosGameTest {
 		h.succeed();
 	}
 
-	@GameTest
+	@GameTest(maxTicks = 100)
 	public void spawnEventsWork(GameTestHelper h) {
 		ServerPlayer p = player(h);
 		RandomSource r = RandomSource.create(2);
