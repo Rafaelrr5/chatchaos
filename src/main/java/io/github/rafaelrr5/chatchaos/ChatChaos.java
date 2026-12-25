@@ -7,9 +7,11 @@ import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import io.github.rafaelrr5.chatchaos.event.ChaosEvents;
+import io.github.rafaelrr5.chatchaos.event.EventLoader;
 import io.github.rafaelrr5.chatchaos.twitch.ChatEvent;
 import io.github.rafaelrr5.chatchaos.twitch.TwitchClient;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Supplier;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -42,8 +44,10 @@ public final class ChatChaos implements ModInitializer {
 		config = ChaosConfig.load(configFile);
 		ServerTickEvents.END_SERVER_TICK.register(ENGINE::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			EventLoader.load(server, config);
 			if (TwitchClient.validChannel(config.twitchChannel)) ENGINE.connect(config.twitchChannel);
 		});
+		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> EventLoader.load(server, config));
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> ENGINE.disconnect());
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> register(dispatcher));
 	}
@@ -103,7 +107,8 @@ public final class ChatChaos implements ModInitializer {
 			TwitchClient t = ENGINE.twitch();
 			String state = t == null ? Lang.get("chatchaos.status.off") : t.joined()
 					? Lang.get("chatchaos.status.on", t.channel()) : Lang.get("chatchaos.status.connecting", t.channel());
-			String line = state + " | " + Lang.get("chatchaos.status.votes", ENGINE.votesOn()) + " | " + Lang.get("chatchaos.status.queue", ENGINE.pendingCount());
+			String line = state + " | " + Lang.get("chatchaos.status.votes", ENGINE.votesOn()) + " | " + Lang.get("chatchaos.status.queue", ENGINE.pendingCount())
+					+ " | " + Lang.get("chatchaos.status.events", ChaosEvents.all().size());
 			return ok(ctx, () -> Component.literal(line));
 		});
 		var vote = literal("vote")
@@ -120,11 +125,25 @@ public final class ChatChaos implements ModInitializer {
 					ENGINE.finishRoundNow();
 					return 1;
 				}));
-		var trigger = literal("trigger").then(argument("event", StringArgument.word()).suggests(EVENTS).executes(ctx -> {
-			String id = StringArgument.getString(ctx, "event");
+		var trigger = literal("trigger").then(argument("event", StringArgument.greedyString()).suggests(EVENTS).executes(ctx -> {
+			String id = StringArgument.getString(ctx, "event").strip();
 			if (!ChaosEvents.all().containsKey(id) && !"random".equals(id)) return fail(ctx, Lang.text("chatchaos.unknown_event", id));
 			return ENGINE.enqueue(id, Lang.get("chatchaos.reason.test")) ? 1 : fail(ctx, Lang.text("chatchaos.not_queued", id));
 		}));
+
+		var reload = literal("reload").executes(ctx -> {
+			ChaosConfig fresh = ChaosConfig.load(configFile);
+			if (fresh.error() != null) return fail(ctx, Lang.text("chatchaos.bad_config", fresh.error()));
+			boolean sameChannel = fresh.twitchChannel.equalsIgnoreCase(config.twitchChannel);
+			config = fresh;
+			List<String> problems = EventLoader.load(ctx.getSource().getServer(), config);
+			if (!sameChannel) {
+				if (TwitchClient.validChannel(config.twitchChannel)) ENGINE.connect(config.twitchChannel);
+				else ENGINE.disconnect();
+			}
+			for (String p : problems) fail(ctx, Lang.text("chatchaos.event_left_out", p));
+			return ok(ctx, () -> Lang.text("chatchaos.reloaded", ChaosEvents.all().size()));
+		});
 
 		// Rehearse without going live: pretend chat did something.
 		var rehearse = literal("rehearse").then(argument("on", BooleanArgument.bool()).executes(ctx -> {
@@ -151,7 +170,7 @@ public final class ChatChaos implements ModInitializer {
 			CommandSourceStack src = ctx.orElse(net.fabricmc.fabric.api.permission.v1.PermissionContext.COMMAND_SOURCE_STACK, null);
 			return src != null && allowed(src);
 		}, false))
-				.then(connect).then(disconnect).then(status).then(vote).then(trigger).then(simulate));
+				.then(connect).then(disconnect).then(status).then(vote).then(trigger).then(reload).then(simulate));
 	}
 
 	private static int sim(CommandContext<CommandSourceStack> ctx, ChatEvent e) {
