@@ -1,5 +1,7 @@
 package io.github.rafaelrr5.chatchaos.event;
 
+import io.github.rafaelrr5.chatchaos.ChatChaos;
+import io.github.rafaelrr5.chatchaos.Lang;
 import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,13 +47,22 @@ public final class ChaosEvents {
 	/**
 	 * {@code lethal}: can kill a full-health player; only used when the config allows it.
 	 * {@code hostile}: spawns hostile mobs, which vanish on Peaceful.
+	 * {@code names}: title per language; null when it is in this mod's own language files.
 	 */
-	public record ChaosEvent(String id, boolean lethal, boolean hostile, Action action) {}
+	public record ChaosEvent(String id, boolean lethal, boolean hostile, Map<String, String> names, Action action) {
+		public String title() {
+			if (names == null) return Lang.get("chatchaos.event." + id);
+			String name = names.getOrDefault(ChatChaos.config().language, names.get("en_us"));
+			return name != null ? name : names.values().stream().findFirst().orElse(id);
+		}
+	}
 
-	private static final Map<String, ChaosEvent> ALL = new LinkedHashMap<>();
+	private static final Map<String, ChaosEvent> BUILT_IN = new LinkedHashMap<>();
+	/** Built-in events plus the ones {@link EventLoader} found. */
+	private static Map<String, ChaosEvent> all = Map.of();
 
 	private static void add(String id, boolean lethal, Action action) {
-		ALL.put(id, new ChaosEvent(id, lethal, id.equals("creeper_behind") || id.equals("zombie_horde"), action));
+		BUILT_IN.put(id, new ChaosEvent(id, lethal, id.equals("creeper_behind") || id.equals("zombie_horde"), null, action));
 	}
 
 	static {
@@ -145,22 +156,33 @@ public final class ChaosEvents {
 			tnt.setFuse(60);
 			return p.level().addFreshEntity(tnt);
 		});
+		setExtra(Map.of());
 	}
 
 	private ChaosEvents() {}
 
 	public static Map<String, ChaosEvent> all() {
-		return Collections.unmodifiableMap(ALL);
+		return all;
+	}
+
+	static void setExtra(Map<String, ChaosEvent> extra) {
+		Map<String, ChaosEvent> m = new LinkedHashMap<>(BUILT_IN);
+		m.putAll(extra);
+		all = Collections.unmodifiableMap(m);
+	}
+
+	public static boolean isBuiltIn(String id) {
+		return BUILT_IN.containsKey(id);
 	}
 
 	public static ChaosEvent get(String id) {
-		return ALL.get(id);
+		return all.get(id);
 	}
 
 	/** Events that may run with this config (not disabled, lethal ones only when allowed). */
 	public static List<String> enabled(List<String> disabled, boolean allowLethal) {
 		List<String> out = new ArrayList<>();
-		for (ChaosEvent e : ALL.values()) {
+		for (ChaosEvent e : all.values()) {
 			if (disabled.contains(e.id()) || (e.lethal() && !allowLethal)) continue;
 			out.add(e.id());
 		}

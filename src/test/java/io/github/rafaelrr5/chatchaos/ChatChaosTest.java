@@ -157,4 +157,31 @@ class ChatChaosTest {
 			assertEquals("JOIN #mychan", received.get(8), "second session joined again");
 		}
 	}
+
+	/** A typo in the file must not cost the user their settings and events. */
+	@Test
+	void brokenConfigFileIsKept(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+		var file = dir.resolve("chatchaos.json");
+		String typo = "{\"customEvents\": [{\"id\": \"a\" \"commands\": [\"say hi\"]}]}";
+		java.nio.file.Files.writeString(file, typo);
+		ChaosConfig c = ChaosConfig.load(file);
+		assertNotNull(c.error());
+		assertEquals(typo, java.nio.file.Files.readString(file), "left as the user wrote it");
+		c.twitchChannel = "somebody";
+		c.save(file);
+		assertEquals(typo, java.nio.file.Files.readString(dir.resolve("chatchaos.json.bak")), "copied before a command overwrites it");
+		assertNull(ChaosConfig.load(file).error());
+	}
+
+	@Test
+	void ownEventsSurviveSavingTheConfig(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+		var file = dir.resolve("chatchaos.json");
+		ChaosConfig c = ChaosConfig.parse("{\"customEvents\": [{\"id\": \"a\", \"name\": {\"pt_br\": \"Oi\"}, \"commands\": [\"say hi\"], \"requires\": [\"x\"]}, null], \"moddedBlocklist\": null}");
+		c.save(file);
+		ChaosConfig back = ChaosConfig.load(file);
+		assertEquals(1, back.customEvents.size());
+		assertEquals("Oi", back.customEvents.get(0).name.getAsJsonObject().get("pt_br").getAsString());
+		assertEquals(List.of("say hi"), back.customEvents.get(0).commands);
+		assertTrue(back.moddedBlocklist.isEmpty());
+	}
 }
