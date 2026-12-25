@@ -130,6 +130,7 @@ public final class ChaosDev implements ClientModInitializer {
 					mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
 					mc.getToasts().clear();
 				}
+				case "close" -> mc.setScreen(null); // another mod's popup
 				case "cam" -> mc.options.setCameraType(switch (p[1]) {
 					case "front" -> net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
 					case "back" -> net.minecraft.client.CameraType.THIRD_PERSON_BACK;
